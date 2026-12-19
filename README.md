@@ -12,7 +12,7 @@
 - تغییر اکتاو و چندصدایی (Web Audio API)
 - چیدمان افقی و پشتیبانی از لمس هم‌زمان
 
-**محدودیت:** این نسخه از صدای سنتزشده استفاده می‌کند؛ نمونه‌صدای پیانوی آکوستیک در مرحلهٔ بعد افزوده می‌شود. در هم‌پوشانی بصری کلاویه‌های سیاه و خاکستری هنوز طراحی نهایی نشده است.
+**محدودیت:** صدای پیانو از FluidR3 GM بارگذاری می‌شود؛ در صورت عدم دسترسی به شبکه، صدای سنتزشده جایگزین می‌شود. در هم‌پوشانی بصری کلاویه‌های سیاه و خاکستری هنوز طراحی نهایی نشده است.
 
 ## کیبورد لپ‌تاپ
 - سفید: Z X C V B N M , . /
@@ -21,3 +21,6 @@
 
 ## انتشار
 از بخش Settings → Pages در GitHub، گزینهٔ Deploy from a branch و سپس `main` / `/ (root)` را انتخاب کنید.
+
+## Audio credits
+FluidR3 GM by Frank Wen and contributors, pre-rendered by [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Playback pitch is adjusted for microtonal notes.
