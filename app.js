@@ -13,7 +13,7 @@ const labels={white:'ZXCVBNM,./',black:"ASDFGHJKL;'",grey:'QWERTYUIOP[]'};
 const counts={white:0,black:0,grey:0};
 const fa=n=>440*Math.pow(2,(n-69)/12);
 function audio(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx;}
-function tone(midi,offset=0){const a=audio(),now=a.currentTime,freq=fa(midi)*Math.pow(2,offset/1200);
+function synthTone(midi,offset=0){const a=audio(),now=a.currentTime,freq=fa(midi)*Math.pow(2,offset/1200);
  const osc=a.createOscillator(),gain=a.createGain(),filter=a.createBiquadFilter();
  osc.type='triangle';osc.frequency.value=freq;filter.type='lowpass';filter.frequency.value=3100;
  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.19,now+.015);gain.gain.exponentialRampToValueAtTime(.09,now+.65);
@@ -44,3 +44,34 @@ window.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.isCom
 window.addEventListener('keyup',e=>{if(active.has('kbd:'+e.code)){e.preventDefault();end('kbd:'+e.code);}});
 window.addEventListener('blur',()=>{for(const id of active.keys())end(id);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const id of active.keys())end(id);});
+
+const pianoBuffers=new Map();
+const pianoStatus=document.getElementById('pianoStatus');
+const pitchNames=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+let pianoLoading;
+function loadPiano(){
+ if(pianoLoading)return pianoLoading;
+ pianoLoading=(async()=>{
+ const a=audio();if(pianoStatus)pianoStatus.textContent='در حال بارگذاری صدای پیانو…';
+ const script=document.createElement('script');
+ await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;script.src='https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_grand_piano-mp3.js';document.head.append(script);});
+ const bank=window.MIDI?.Soundfont?.acoustic_grand_piano;
+ if(!bank)throw Error('Missing piano bank');
+ const decode=async(m)=>{const name=pitchNames[m%12]+(Math.floor(m/12)-1);const uri=bank[name];if(!uri)return;const bytes=Uint8Array.from(atob(uri.split(',')[1]),c=>c.charCodeAt(0));pianoBuffers.set(m,await a.decodeAudioData(bytes.buffer));};
+ await Promise.all([60,62,64,65,67,69,71,72,74,76].map(decode));
+ if(!pianoBuffers.size)throw Error('No piano samples');
+ if(pianoStatus)pianoStatus.textContent='صدای پیانو آماده است';
+ for(let m=36;m<=100;m++){if(!pianoBuffers.has(m))try{await decode(m);}catch{}}
+ })().catch(()=>{if(pianoStatus)pianoStatus.textContent='بارگذاری پیانو ناموفق؛ صدای آزمایشی فعال است';pianoLoading=null;});
+ return pianoLoading;
+}
+function tone(midi,offset=0){
+ if(!pianoBuffers.size){loadPiano();return synthTone(midi,offset);}
+ const a=audio(),now=a.currentTime;
+ const nearest=[...pianoBuffers.keys()].reduce((x,y)=>Math.abs(y-midi)<Math.abs(x-midi)?y:x);
+ const src=a.createBufferSource(),gain=a.createGain();src.buffer=pianoBuffers.get(nearest);
+ src.playbackRate.value=Math.pow(2,(midi-nearest+offset/100)/12);
+ gain.gain.value=.45;src.connect(gain);gain.connect(a.destination);src.start();
+ return {stop(){const t=a.currentTime;gain.gain.setTargetAtTime(.0001,t,.09);try{src.stop(t+.5);}catch{}}};
+}
+document.getElementById('loadPiano')?.addEventListener('click',loadPiano);
