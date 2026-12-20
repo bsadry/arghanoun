@@ -64,17 +64,16 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetVoices
 
 const pianoBuffers=new Map();
 const pianoStatus=document.getElementById('pianoStatus');
-const pitchNames=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 let pianoLoading;
 function loadPiano(){
  if(pianoLoading)return pianoLoading;
  pianoLoading=(async()=>{
  const a=audio();if(pianoStatus)pianoStatus.textContent='در حال بارگذاری صدای پیانو…';
- const script=document.createElement('script');
- await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;script.src='https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_grand_piano-mp3.js';document.head.append(script);});
- const bank=window.MIDI?.Soundfont?.acoustic_grand_piano;
- if(!bank)throw Error('Missing piano bank');
- const decode=async(m)=>{const name=pitchNames[m%12]+(Math.floor(m/12)-1);const uri=bank[name];if(!uri)return;const bytes=Uint8Array.from(atob(uri.split(',')[1]),c=>c.charCodeAt(0));pianoBuffers.set(m,await a.decodeAudioData(bytes.buffer));};
+ const decode=async m=>{
+  const data=atob(arghanounPiano[m]);
+  const bytes=Uint8Array.from(data,c=>c.charCodeAt(0));
+  pianoBuffers.set(m,await a.decodeAudioData(bytes.buffer));
+ };
  await Promise.all([60,62,64,65,67,69,71,72,74,76].map(decode));
  if(!pianoBuffers.size)throw Error('No piano samples');
  if(pianoStatus)pianoStatus.textContent='صدای پیانو آماده است';
