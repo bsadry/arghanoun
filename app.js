@@ -12,8 +12,10 @@ const pedalStatus=document.getElementById('pedalStatus');
 const active=new Map();
 const keyMap=new Map();
 const codes={white:['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash'],black:['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote'],grey:['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight']};
+codes.koron=['Digit2','Digit3',null,'Digit5','Digit6','Digit7',null,'Digit9','Digit0'];
 const labels={white:'ZXCVBNM,./',black:"ASDFGHJKL;'",grey:'QWERTYUIOP[]'};
-const counts={white:0,black:0,grey:0};
+labels.koron=['2','3','','5','6','7','','9','0'];
+const counts={white:0,black:0,grey:0,koron:0};
 const fa=n=>440*Math.pow(2,(n-69)/12);
 function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();output=ctx.createDynamicsCompressor();output.threshold.value=-6;output.knee.value=6;output.ratio.value=12;output.attack.value=.003;output.release.value=.15;output.connect(ctx.destination);}if(ctx.state==='suspended')ctx.resume();return ctx;}
 function synthTone(midi,offset=0){const a=audio(),now=a.currentTime,freq=fa(midi)*Math.pow(2,offset/1200);
@@ -26,7 +28,7 @@ function synthTone(midi,offset=0){const a=audio(),now=a.currentTime,freq=fa(midi
 }
 function begin(key,pointer){if(active.has(pointer))end(pointer);const voice=tone(Number(key.dataset.midi),Number(key.dataset.cents||0));active.set(pointer,{voice,key});key.classList.add('active');}
 function end(pointer){const entry=active.get(pointer);if(!entry)return;if(pedalKeys.size){sustained.add(entry.voice);if(sustained.size>64){const oldest=sustained.values().next().value;sustained.delete(oldest);oldest.stop();}}else entry.voice.stop();active.delete(pointer);if(![...active.values()].some(v=>v.key===entry.key))entry.key.classList.remove('active');}
-function addKey(kind,x,midi,label,offset,physicalIndex){const k=document.createElement('div');k.className='key '+kind;k.style.left=x+'%';k.dataset.midi=midi;k.dataset.cents=offset;k.setAttribute('role','button');k.setAttribute('aria-label',label);
+function addKey(kind,x,midi,label,offset,physicalIndex){const k=document.createElement('div');k.className='key '+(kind==='koron'?'grey koron':kind);if(kind==='grey'||kind==='koron')k.dataset.direction=kind==='koron'?-1:1;k.style.left=x+'%';k.dataset.midi=midi;k.dataset.cents=offset;k.setAttribute('role','button');k.setAttribute('aria-label',label);
  const sequential=counts[kind]++;const index=physicalIndex??sequential;const code=codes[kind][index];if(code){keyMap.set(code,k);const h=document.createElement('span');h.className='shortcut';h.textContent=labels[kind][index];k.append(h);} if(kind==='white'){const n=document.createElement('span');n.className='note';n.textContent=label;k.append(n);}
  k.addEventListener('pointerdown',e=>{e.preventDefault();k.setPointerCapture(e.pointerId);begin(k,e.pointerId);});
  ['pointerup','pointercancel','lostpointercapture'].forEach(event=>k.addEventListener(event,e=>end(e.pointerId)));
@@ -34,16 +36,24 @@ function addKey(kind,x,midi,label,offset,physicalIndex){const k=document.createE
 function releaseSustain(){for(const voice of sustained)voice.stop();sustained.clear();}
 function showPedal(){if(pedalStatus){pedalStatus.textContent=pedalKeys.size?'پدال طنین: فعال':'پدال طنین: Shift';pedalStatus.style.color=pedalKeys.size?'#a6e3a1':'';}}
 function resetVoices(){pedalKeys.clear();releaseSustain();for(const id of active.keys())end(id);showPedal();}
-function build(){resetVoices();keyboard.replaceChildren();keyMap.clear();counts.white=counts.black=counts.grey=0;
+function build(){resetVoices();keyboard.replaceChildren();keyMap.clear();counts.white=counts.black=counts.grey=counts.koron=0;
  for(let i=0;i<10;i++){const idx=i%7,oct=Math.floor(i/7);addKey('white',i*100/10,baseMidi+12*oct+semitones[idx],names[idx],0);}
  for(let i=0;i<9;i++){const index=i%7,oct=Math.floor(i/7),midi=baseMidi+12*oct+semitones[index],pos=(i+1)*100/10;
- addKey('grey',pos,midi,names[index]+' سُری',Number(cents.value));
- if(semitones[(i+1)%7]+(i%7===6?12:0)-semitones[index]===2)addKey('black',pos,midi+1,names[index]+' دیز',0,i+1);
+ const gap=semitones[(i+1)%7]+(index===6?12:0)-semitones[index];
+ if(gap===2){
+ addKey('grey',pos-2.4,midi,names[index]+' سُری',Number(cents.value),i);
+ keyboard.lastElementChild.classList.add('split');
+ addKey('koron',pos+2.4,midi+2,names[(index+1)%7]+' کُرُن',-Number(cents.value),i);
+ keyboard.lastElementChild.classList.add('split');
+ addKey('black',pos,midi+1,names[index]+' دیز',0,i+1);
+ }else{
+ addKey('grey',pos,midi,names[index]+' سُری',Number(cents.value),i);
  }
- // Render grey behind black visually by shifting black toward the player; both remain distinct touch targets.
+ }
+ // Split grey keys flank each whole-tone boundary; black remains accessible below.
 }
 function updateLabels(){centsValue.textContent=Number(cents.value).toLocaleString('fa-IR')+' سنت';document.getElementById('octave').textContent='C'+(Math.floor(baseMidi/12)-1);}
-cents.addEventListener('input',()=>{updateLabels();keyboard.querySelectorAll('.grey').forEach(k=>k.dataset.cents=cents.value);});
+cents.addEventListener('input',()=>{updateLabels();keyboard.querySelectorAll('.grey').forEach(k=>k.dataset.cents=Number(cents.value)*Number(k.dataset.direction));});
 document.getElementById('octDown').addEventListener('click',()=>{baseMidi=Math.max(36,baseMidi-12);updateLabels();build();});
 document.getElementById('octUp').addEventListener('click',()=>{baseMidi=Math.min(84,baseMidi+12);updateLabels();build();});
 updateLabels();build();
