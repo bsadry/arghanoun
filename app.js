@@ -88,7 +88,7 @@ function tone(midi,offset=0){
  const nearest=[...pianoBuffers.keys()].reduce((x,y)=>Math.abs(y-midi)<Math.abs(x-midi)?y:x);
  const src=a.createBufferSource(),gain=a.createGain();src.buffer=pianoBuffers.get(nearest);
  src.playbackRate.value=Math.pow(2,(midi-nearest+offset/100)/12);
- gain.gain.value=.90;src.connect(gain);gain.connect(output);src.start();
+ gain.gain.value=1.80;src.connect(gain);gain.connect(output);src.start();
  return {stop(){const t=a.currentTime;gain.gain.setTargetAtTime(.0001,t,.09);try{src.stop(t+.5);}catch{}}};
 }
 document.getElementById('loadPiano')?.addEventListener('click',loadPiano);
